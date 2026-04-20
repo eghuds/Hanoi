@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>하노이 탑 — 코딩 학습 앱</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --wood-dark: #6B4423;
+    --wood-mid: #8B5E3C;
+    --wood-light: #A97850;
+    --disk-orange: #E07B54;
+    --disk-blue: #5B8DB8;
+    --disk-green: #6DB56D;
+    --bg: #1a1a2e;
+    --bg2: #16213e;
+    --bg3: #0f3460;
+    --surface: #1e2a45;
+    --surface2: #243050;
+    --border: rgba(255,255,255,0.08);
+    --text: #e8eaf0;
+    --text-muted: #8892a4;
+    --accent: #FFD700;
+    --success: #6DB56D;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Noto Sans KR', sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Header */
+  header {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .logo {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: -0.5px;
+    white-space: nowrap;
+  }
+  .logo span { color: var(--text-muted); font-weight: 400; font-size: 13px; margin-left: 6px; }
+  .ctrl-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; }
+  label { font-size: 12px; color: var(--text-muted); }
+  select {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: var(--sans);
+    cursor: pointer;
+  }
+  .btn {
+    font-family: var(--sans);
+    font-size: 13px;
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface2); border-color: rgba(255,255,255,0.2); }
+  .btn.primary { background: var(--accent); color: #1a1a2e; border-color: var(--accent); font-weight: 700; }
+  .btn.primary:hover { background: #ffc800; }
+  .btn.active { background: var(--accent); color: #1a1a2e; border-color: var(--accent); font-weight: 700; }
+  input[type=range] {
+    width: 80px; height: 4px; accent-color: var(--accent);
+    background: var(--surface2); border-radius: 2px; cursor: pointer;
+  }
+  .speed-label { font-size: 12px; color: var(--text-muted); min-width: 52px; }
+  .move-badge {
+    margin-left: auto;
+    font-size: 13px;
+    font-family: var(--mono);
+    color: var(--accent);
+    background: rgba(255,215,0,0.1);
+    padding: 4px 12px;
+    border-radius: 20px;
+    border: 1px solid rgba(255,215,0,0.2);
+  }
+
+  /* Layout */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto auto;
+    gap: 10px;
+    padding: 10px;
+    height: calc(100vh - 56px);
+  }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .panel-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    flex-shrink: 0;
+  }
+  .panel-title em { color: var(--accent); font-style: normal; }
+
+  /* Game panel */
+  #game-panel { grid-column: 1; grid-row: 1; }
+  #game-area {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-around;
+    padding: 0 8px;
+    min-height: 220px;
+  }
+  .peg-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 1;
+    cursor: pointer;
+    position: relative;
+    height: 100%;
+    user-select: none;
+  }
+  .peg-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+    flex-shrink: 0;
+  }
+  .peg-label small { font-size: 10px; font-weight: 400; color: rgba(255,255,255,0.3); display: block; text-align: center; }
+  .peg-stick {
+    width: 12px;
+    background: linear-gradient(90deg, var(--wood-dark), var(--wood-light), var(--wood-dark));
+    border-radius: 4px 4px 0 0;
+    position: absolute;
+    bottom: 22px;
+    height: 185px;
+    z-index: 1;
+    box-shadow: 2px 0 6px rgba(0,0,0,0.4);
+  }
+  .peg-base {
+    width: 88%;
+    height: 18px;
+    background: linear-gradient(180deg, var(--wood-mid), var(--wood-dark));
+    border-radius: 5px;
+    position: absolute;
+    bottom: 4px;
+    z-index: 2;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.5);
+  }
+  .peg-disks {
+    position: absolute;
+    bottom: 22px;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    width: 100%;
+    z-index: 3;
+  }
+  .disk {
+    height: 22px;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    font-family: var(--mono);
+    color: rgba(255,255,255,0.9);
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+    margin: 1px 0;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+    position: relative;
+  }
+  .disk::after {
+    content: '';
+    position: absolute;
+    top: 3px; left: 10%; right: 10%;
+    height: 4px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 2px;
+  }
+  .disk:hover { transform: translateY(-2px); }
+  .disk.selected {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    transform: translateY(-5px);
+    box-shadow: 0 0 16px rgba(255,215,0,0.5);
+  }
+  .disk.shake { animation: shake 0.35s ease; }
+  @keyframes shake {
+    0%,100%{transform:translateX(0)}
+    20%{transform:translateX(-7px)}
+    40%{transform:translateX(7px)}
+    60%{transform:translateX(-5px)}
+    80%{transform:translateX(5px)}
+  }
+  .peg-wrap.target-hint .peg-stick { box-shadow: 0 0 12px rgba(255,215,0,0.4); }
+
+  #win-overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(15,20,35,0.85);
+    border-radius: 8px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+  }
+  #win-overlay.show { display: flex; }
+  #win-overlay h2 { font-size: 24px; color: var(--accent); margin-bottom: 6px; }
+  #win-overlay p { font-size: 14px; color: var(--text-muted); }
+
+  /* Tree panel */
+  #tree-panel { grid-column: 2; grid-row: 1 / 3; }
+  #tree-panel .panel-title { margin-bottom: 6px; }
+  #tree-scroll { flex: 1; overflow: auto; }
+  #tree-canvas { display: block; }
+
+  /* Stack panel */
+  #stack-panel { grid-column: 1; grid-row: 2; }
+  .stacks-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .stk-col { text-align: center; }
+  .stk-col-title { font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 5px; }
+  .stk-arr {
+    font-size: 12px;
+    font-family: var(--mono);
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    min-height: 34px;
+    color: var(--text);
+    transition: background 0.3s, border-color 0.3s;
+    word-break: break-all;
+  }
+  .stk-arr.flash { background: rgba(255,215,0,0.2); border-color: rgba(255,215,0,0.5); }
+  .stk-tip {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 8px;
+    padding: 6px 8px;
+    background: var(--bg2);
+    border-radius: 5px;
+    border-left: 2px solid var(--accent);
+  }
+
+  /* Log panel */
+  #log-panel { grid-column: 1 / 3; grid-row: 3; max-height: 140px; }
+  #log-panel .inner { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1; overflow: hidden; }
+  #log-scroll { overflow-y: auto; max-height: 80px; }
+  .log-line {
+    font-size: 11px;
+    font-family: var(--mono);
+    padding: 3px 0;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-muted);
+    transition: color 0.3s;
+  }
+  .log-line.new { color: var(--accent); }
+  #explain-box {
+    font-size: 13px;
+    line-height: 1.6;
+    padding: 8px 12px;
+    background: var(--bg2);
+    border-radius: 6px;
+    border-left: 3px solid var(--accent);
+    color: var(--text);
+    overflow-y: auto;
+    max-height: 100px;
+  }
+  .legend {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+  .legend-dot {
+    width: 10px; height: 10px; border-radius: 3px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🗼 하노이 탑 <span>코딩 학습 앱</span></div>
+  <div class="ctrl-group">
+    <label>원판 수</label>
+    <select id="disk-sel">
+      <option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option>
+    </select>
+    <button class="btn primary" id="btn-solve">▶ 자동 풀기</button>
+    <button class="btn" id="btn-pause" style="display:none">⏸ 일시정지</button>
+    <button class="btn" id="btn-reset">↺ 초기화</button>
+    <label>속도</label>
+    <input type="range" id="speed" min="1" max="5" value="3" step="1">
+    <span class="speed-label" id="speed-val">보통</span>
+    <span class="move-badge" id="move-count">이동: 0</span>
+  </div>
+</header>
+
+<div class="main-grid">
+
+  <!-- Game -->
+  <div class="panel" id="game-panel">
+    <div class="panel-title">🎮 <em>하노이 탑</em> 게임</div>
+    <div id="game-area">
+      <div class="peg-wrap" id="peg-A" onclick="pegClick('A')">
+        <div class="peg-label">A <small>출발</small></div>
+        <div class="peg-stick"></div>
+        <div class="peg-base"></div>
+        <div class="peg-disks" id="disks-A"></div>
+      </div>
+      <div class="peg-wrap" id="peg-B" onclick="pegClick('B')">
+        <div class="peg-label">B <small>보조</small></div>
+        <div class="peg-stick"></div>
+        <div class="peg-base"></div>
+        <div class="peg-disks" id="disks-B"></div>
+      </div>
+      <div class="peg-wrap" id="peg-C" onclick="pegClick('C')">
+        <div class="peg-label">C <small>목표</small></div>
+        <div class="peg-stick"></div>
+        <div class="peg-base"></div>
+        <div class="peg-disks" id="disks-C"></div>
+      </div>
+      <div id="win-overlay">
+        <h2>🎉 완성!</h2>
+        <p id="win-msg"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tree -->
+  <div class="panel" id="tree-panel">
+    <div class="panel-title">🌳 <em>재귀 호출 트리</em> 실시간 시각화</div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#555"></div>대기</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#FFD700"></div>실행중</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#6DB56D"></div>완료</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#5B8DB8"></div>베이스케이스</div>
+    </div>
+    <div id="tree-scroll" style="flex:1;overflow:auto;margin-top:8px;">
+      <canvas id="tree-canvas"></canvas>
+    </div>
+  </div>
+
+  <!-- Stack -->
+  <div class="panel" id="stack-panel">
+    <div class="panel-title">📦 <em>스택</em> 상태 — LIFO 구조</div>
+    <div class="stacks-grid">
+      <div class="stk-col"><div class="stk-col-title">A 스택 (top→)</div><div class="stk-arr" id="stk-A">[]</div></div>
+      <div class="stk-col"><div class="stk-col-title">B 스택 (top→)</div><div class="stk-arr" id="stk-B">[]</div></div>
+      <div class="stk-col"><div class="stk-col-title">C 스택 (top→)</div><div class="stk-arr" id="stk-C">[]</div></div>
+    </div>
+    <div class="stk-tip">📌 스택은 LIFO — 배열의 마지막 원소가 top입니다. push()로 쌓고 pop()으로 꺼냅니다.</div>
+  </div>
+
+  <!-- Log -->
+  <div class="panel" id="log-panel">
+    <div class="panel-title">📝 이동 로그 &amp; 학습 설명</div>
+    <div class="inner">
+      <div>
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">이동 기록</div>
+        <div id="log-scroll"></div>
+      </div>
+      <div>
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">현재 단계 설명</div>
+        <div id="explain-box">원판을 클릭해 선택하고, 이동할 기둥을 클릭하세요.<br>또는 <strong>자동 풀기</strong>로 재귀 알고리즘을 관찰하세요.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const COLORS = ['#E07B54','#5B8DB8','#6DB56D'];
+let pegs = {A:[],B:[],C:[]};
+let n = 3, selected = null, moveCount = 0;
+let autoSteps = [], autoIdx = 0, autoRunning = false, autoPaused = false, autoTimer = null;
+let treeNodes = [], treeEdges = [], activeNodeId = null, nodeIdCounter = 0;
+
+function diskColor(size) {
+  const maxN = parseInt(document.getElementById('disk-sel').value);
+  if (maxN <= 3) return COLORS[size - 1];
+  const c = Math.round((size - 1) / (maxN - 1) * 2);
+  return COLORS[Math.min(c, 2)];
+}
+function diskWidth(size) {
+  const maxN = parseInt(document.getElementById('disk-sel').value);
+  const minW = 28, maxW = 115;
+  return minW + (size - 1) / (maxN - 1 || 1) * (maxW - minW);
+}
+
+function renderPegs() {
+  ['A','B','C'].forEach(p => {
+    const el = document.getElementById('disks-' + p);
+    el.innerHTML = '';
+    pegs[p].forEach(s => {
+      const d = document.createElement('div');
+      d.className = 'disk';
+      d.id = 'disk-' + s;
+      d.style.width = diskWidth(s) + 'px';
+      d.style.background = diskColor(s);
+      d.textContent = s;
+      d.onclick = (e) => { e.stopPropagation(); diskClick(p, s); };
+      el.appendChild(d);
+    });
+  });
+  updateStacks();
+}
+
+function updateStacks() {
+  ['A','B','C'].forEach(p => {
+    const el = document.getElementById('stk-' + p);
+    const arr = [...pegs[p]].reverse();
+    el.textContent = '[' + arr.join(', ') + ']';
+  });
+}
+function flashStack(p) {
+  const el = document.getElementById('stk-' + p);
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 450);
+}
+
+function diskClick(peg, size) {
+  if (autoRunning) return;
+  const top = pegs[peg][pegs[peg].length - 1];
+  if (top !== size) return;
+  if (selected) {
+    document.getElementById('disk-' + selected.size)?.classList.remove('selected');
+  }
+  if (selected && selected.peg === peg) { selected = null; return; }
+  selected = { peg, size };
+  document.getElementById('disk-' + size)?.classList.add('selected');
+  document.getElementById('explain-box').textContent = `원판 ${size} 선택됨. 이동할 기둥(A/B/C)을 클릭하세요.`;
+}
+
+function pegClick(peg) {
+  if (autoRunning) return;
+  if (!selected) return;
+  tryMove(selected.peg, peg, true);
+}
+
+function tryMove(from, to, manual) {
+  if (from === to) { selected = null; renderPegs(); return; }
+  const top = pegs[from][pegs[from].length - 1];
+  const destTop = pegs[to][pegs[to].length - 1];
+  if (top === undefined) return;
+  if (destTop !== undefined && destTop < top) {
+    if (manual) {
+      const el = document.getElementById('disk-' + top);
+      if (el) { el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 400); }
+      document.getElementById('explain-box').textContent = '❌ 규칙 위반! 큰 원판은 작은 원판 위에 올릴 수 없습니다.';
+    }
+    selected = null; renderPegs(); return;
+  }
+  pegs[from].pop();
+  pegs[to].push(top);
+  moveCount++;
+  document.getElementById('move-count').textContent = '이동: ' + moveCount;
+  flashStack(from); flashStack(to);
+  addLog(moveCount, top, from, to);
+  selected = null;
+  renderPegs();
+  checkWin();
+}
+
+function addLog(num, disk, from, to) {
+  const log = document.getElementById('log-scroll');
+  const lines = log.querySelectorAll('.log-line');
+  lines.forEach(l => l.classList.remove('new'));
+  const line = document.createElement('div');
+  line.className = 'log-line new';
+  line.textContent = `#${num} 원판${disk}: ${from} → ${to}`;
+  log.insertBefore(line, log.firstChild);
+  if (log.children.length > 10) log.removeChild(log.lastChild);
+}
+
+function checkWin() {
+  if (pegs['C'].length === n) {
+    const ov = document.getElementById('win-overlay');
+    document.getElementById('win-msg').textContent = `총 ${moveCount}번 이동 (최소 ${Math.pow(2,n)-1}번)`;
+    ov.classList.add('show');
+    setTimeout(() => ov.classList.remove('show'), 3500);
+  }
+}
+
+function resetGame() {
+  clearTimeout(autoTimer);
+  autoRunning = false; autoPaused = false; autoSteps = []; autoIdx = 0;
+  document.getElementById('btn-solve').style.display = '';
+  document.getElementById('btn-pause').style.display = 'none';
+  document.getElementById('btn-solve').classList.remove('active');
+  document.getElementById('btn-pause').textContent = '⏸ 일시정지';
+  n = parseInt(document.getElementById('disk-sel').value);
+  pegs = { A:[], B:[], C:[] };
+  for (let i = n; i >= 1; i--) pegs['A'].push(i);
+  moveCount = 0;
+  document.getElementById('move-count').textContent = '이동: 0';
+  document.getElementById('log-scroll').innerHTML = '';
+  document.getElementById('explain-box').innerHTML = '원판을 클릭해 선택하고, 이동할 기둥을 클릭하세요.<br>또는 <strong>자동 풀기</strong>로 재귀 알고리즘을 관찰하세요.';
+  document.getElementById('win-overlay').classList.remove('show');
+  selected = null;
+  treeNodes = []; treeEdges = []; activeNodeId = null; nodeIdCounter = 0;
+  renderPegs();
+  initTree();
+}
+
+function speedMs() {
+  const v = parseInt(document.getElementById('speed').value);
+  return [1400, 800, 450, 200, 70][v - 1];
+}
+
+function buildSteps(n, from, to, via, parentId) {
+  const id = nodeIdCounter++;
+  treeNodes.push({ id, label:`hanoi(${n},${from}→${to})`, sub:`via ${via}`, n, from, to, via, state:'pending', parentId, isBase: n===1 });
+  if (parentId !== null) treeEdges.push({ from: parentId, to: id });
+  if (n === 1) {
+    autoSteps.push({ type:'activate', nodeId:id, explain:`🔵 베이스 케이스! n=1 → 더 이상 쪼갤 수 없습니다. 원판 1을 ${from}에서 ${to}로 즉시 이동합니다.` });
+    autoSteps.push({ type:'move', from, to, disk:1, nodeId:id });
+    autoSteps.push({ type:'complete', nodeId:id });
+    return;
+  }
+  autoSteps.push({ type:'activate', nodeId:id, explain:`🟡 hanoi(${n}, ${from}→${to} via ${via}) 실행 중\n\n원판 ${n}개를 ${from}→${to}로 옮기려면:\n① 위 ${n-1}개를 ${from}→${via}로 (왼쪽 재귀)\n② 원판 ${n}을 ${from}→${to}로 이동\n③ ${n-1}개를 ${via}→${to}로 (오른쪽 재귀)` });
+  buildSteps(n - 1, from, via, to, id);
+  autoSteps.push({ type:'move', from, to, disk:n, nodeId:id, explain:`✅ 원판 ${n}(가장 큰 것)을 ${from}에서 ${to}로 이동합니다.` });
+  buildSteps(n - 1, via, to, from, id);
+  autoSteps.push({ type:'complete', nodeId:id });
+}
+
+function computeLayout() {
+  if (!treeNodes.length) return;
+  const NW = 100, NH = 46, HGAP = 14, VGAP = 30;
+  function subW(id) {
+    const ch = treeNodes.filter(x => x.parentId === id);
+    if (!ch.length) return NW;
+    return ch.reduce((s,c) => s + subW(c.id), 0) + (ch.length-1)*HGAP;
+  }
+  function layout(id, x, y) {
+    const nd = treeNodes.find(x => x.id === id); if (!nd) return;
+    nd.x = x; nd.y = y;
+    const ch = treeNodes.filter(c => c.parentId === id);
+    if (!ch.length) return;
+    const tot = ch.reduce((s,c) => s + subW(c.id), 0) + (ch.length-1)*HGAP;
+    let cx = x - tot/2;
+    ch.forEach(c => { const cw = subW(c.id); layout(c.id, cx+cw/2, y+NH+VGAP); cx += cw+HGAP; });
+  }
+  const root = treeNodes[0];
+  const rw = subW(root.id);
+  const canvasW = Math.max(rw + 40, 300);
+  layout(root.id, canvasW/2, 16);
+  const maxY = Math.max(...treeNodes.map(nd => (nd.y||0)+NH+16));
+  const canvas = document.getElementById('tree-canvas');
+  canvas.width = canvasW;
+  canvas.height = Math.max(maxY, 220);
+}
+
+function initTree() {
+  const canvas = document.getElementById('tree-canvas');
+  canvas.width = 320; canvas.height = 220;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  ctx.font = '13px ' + getComputedStyle(document.body).fontFamily;
+  ctx.textAlign = 'center';
+  ctx.fillText('자동 풀기를 시작하면', canvas.width/2, canvas.height/2 - 10);
+  ctx.fillText('재귀 트리가 여기에 펼쳐집니다', canvas.width/2, canvas.height/2 + 12);
+}
+
+function drawTree() {
+  const canvas = document.getElementById('tree-canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const NW=100, NH=46;
+  treeEdges.forEach(e => {
+    const f = treeNodes.find(x => x.id===e.from);
+    const t = treeNodes.find(x => x.id===e.to);
+    if (!f||!t||f.x===undefined||t.x===undefined) return;
+    ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(f.x, f.y+NH); ctx.lineTo(t.x, t.y); ctx.stroke();
+  });
+  treeNodes.forEach(nd => {
+    if (nd.x === undefined) return;
+    const x = nd.x - NW/2, y = nd.y;
+    let bg = '#333', txtColor = 'rgba(255,255,255,0.4)';
+    if (nd.state === 'active') { bg = '#FFD700'; txtColor = '#1a1a2e'; }
+    else if (nd.state === 'done') { bg = nd.isBase ? '#5B8DB8' : '#6DB56D'; txtColor = '#fff'; }
+    else if (nd.isBase) { bg = '#1e3048'; txtColor = '#5B8DB8'; }
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.roundRect(x, y, NW, NH, 5); ctx.fill();
+    if (nd.id === activeNodeId) {
+      ctx.strokeStyle = 'rgba(255,215,0,0.8)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(x, y, NW, NH, 5); ctx.stroke();
+    }
+    ctx.fillStyle = txtColor;
+    ctx.font = 'bold 9px JetBrains Mono, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(nd.label, nd.x, y + 17);
+    ctx.font = '8px JetBrains Mono, monospace';
+    ctx.fillText(nd.sub, nd.x, y + 29);
+    const stateT = nd.state==='active'?'● 실행중': nd.state==='done'? (nd.isBase?'◆ 베이스':'✓ 완료') : '○ 대기';
+    ctx.fillText(stateT, nd.x, y + 41);
+  });
+}
+
+function runAuto() {
+  if (autoPaused || autoIdx >= autoSteps.length) {
+    if (autoIdx >= autoSteps.length) {
+      autoRunning = false;
+      document.getElementById('btn-solve').style.display = '';
+      document.getElementById('btn-solve').classList.remove('active');
+      document.getElementById('btn-pause').style.display = 'none';
+    }
+    return;
+  }
+  const step = autoSteps[autoIdx++];
+  if (step.type === 'activate') {
+    activeNodeId = step.nodeId;
+    const nd = treeNodes.find(x => x.id===step.nodeId);
+    if (nd) nd.state = 'active';
+    if (step.explain) document.getElementById('explain-box').textContent = step.explain;
+    drawTree();
+  } else if (step.type === 'move') {
+    const top = pegs[step.from][pegs[step.from].length-1];
+    if (top !== undefined) {
+      pegs[step.from].pop(); pegs[step.to].push(top);
+      moveCount++;
+      document.getElementById('move-count').textContent = '이동: ' + moveCount;
+      flashStack(step.from); flashStack(step.to);
+      addLog(moveCount, top, step.from, step.to);
+      renderPegs();
+      if (step.explain) document.getElementById('explain-box').textContent = step.explain;
+    }
+    checkWin();
+  } else if (step.type === 'complete') {
+    const nd = treeNodes.find(x => x.id===step.nodeId);
+    if (nd) nd.state = 'done';
+    drawTree();
+  }
+  autoTimer = setTimeout(runAuto, speedMs());
+}
+
+document.getElementById('btn-solve').onclick = function() {
+  if (autoRunning && !autoPaused) return;
+  if (autoPaused) {
+    autoPaused = false;
+    document.getElementById('btn-pause').textContent = '⏸ 일시정지';
+    runAuto(); return;
+  }
+  resetGame();
+  autoSteps = []; treeNodes = []; treeEdges = []; nodeIdCounter = 0;
+  buildSteps(n, 'A', 'C', 'B', null);
+  computeLayout();
+  drawTree();
+  autoRunning = true; autoIdx = 0;
+  this.classList.add('active');
+  document.getElementById('btn-pause').style.display = '';
+  runAuto();
+};
+
+document.getElementById('btn-reset').onclick = resetGame;
+
+document.getElementById('btn-pause').onclick = function() {
+  if (!autoPaused) { autoPaused = true; this.textContent = '▶ 재개'; }
+  else { autoPaused = false; this.textContent = '⏸ 일시정지'; runAuto(); }
+};
+
+document.getElementById('speed').oninput = function() {
+  const labels = ['매우 느림','느림','보통','빠름','매우 빠름'];
+  document.getElementById('speed-val').textContent = labels[this.value - 1];
+};
+document.getElementById('disk-sel').onchange = resetGame;
+
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x,y,w,h,r) {
+    this.beginPath(); this.moveTo(x+r,y); this.lineTo(x+w-r,y);
+    this.quadraticCurveTo(x+w,y,x+w,y+r); this.lineTo(x+w,y+h-r);
+    this.quadraticCurveTo(x+w,y+h,x+w-r,y+h); this.lineTo(x+r,y+h);
+    this.quadraticCurveTo(x,y+h,x,y+h-r); this.lineTo(x,y+r);
+    this.quadraticCurveTo(x,y,x+r,y); this.closePath();
+  };
+}
+
+resetGame();
+</script>
+</body>
+</html>
